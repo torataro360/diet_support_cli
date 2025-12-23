@@ -1,0 +1,13 @@
+# do not version user records
+records.json
+
+# python cache
+__pycache__/
+*.pyc
+
+# virtual env (if used)
+.venv/
+venv/
+
+# editor
+.vscode/
