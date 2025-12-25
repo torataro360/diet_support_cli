@@ -2,6 +2,7 @@ import unicodedata
 import data_manager # records.jsonの読み書きを担当（保存・取得の係）
 import calc_diff # 「今回」と「前回」の差分を計算する係（計算だけ）
 from datetime import datetime
+from profile_manager import load_profile, save_profile
 
 # 整数を安全に入力させるための関数
 def input_int(prompt):
@@ -156,25 +157,46 @@ def main():
 性別・年齢・身長・体重・活動レベルを入力すると
 基礎代謝量(BMR)、総消費エネルギー量(TDEE)、BMIなどを計算します
           """)
-    while True:
-        print("性別を入力してください")
-        sex = unicodedata.normalize("NFKC", input("男性 = 『m』、女性 = 『f』 : ")).strip().lower()
-        if sex in ("m", "f"):
-            break
+    
+    # profile を読み込む（無ければ None）
+    profile = load_profile()
+
+    # profile があれば sex/age/height を入力スキップ
+    if profile is not None:
+        sex = profile.get("sex")
+        age = profile.get("age")
+        height = profile.get("height")
+    
+        # 最低限の妥当性チェック
+        if sex in ("m", "f") and isinstance(age, int) and isinstance(height, (int, float)):
+            print(f"プロフィール読込： sex={sex}, age={age}, height={height}")
         else:
-            print("\n【エラー】『m』 または 『f』 で入力してください\n")
+            print("【警告】profile.json の中身が不正なので、再入力します。")
+            profile = None
 
-    while True:
-        age = input_int("年齢を入力してください : ")
-        if 10 <= age <= 120:
-            break
-        print("\n【エラー】年齢は10～120の範囲で入力してください\n")
+    # profile が無いなら、従来通り入力して保存
+    if profile is None:
+        while True:
+            print("性別を入力してください")
+            sex = unicodedata.normalize("NFKC", input("男性 = 『m』、女性 = 『f』 : ")).strip().lower()
+            if sex in ("m", "f"):
+                break
+            else:
+                print("\n【エラー】『m』 または 『f』 で入力してください\n")
 
-    while True:
-        height = input_float("身長(cm)を入力してください : ")
-        if 100 <= height <= 230:
-            break
-        print("\n【エラー】身長は100～230の範囲で入力してください\n")
+        while True:
+            age = input_int("年齢を入力してください : ")
+            if 10 <= age <= 120:
+                break
+            print("\n【エラー】年齢は10～120の範囲で入力してください\n")
+
+        while True:
+            height = input_float("身長(cm)を入力してください : ")
+            if 100 <= height <= 230:
+                break
+            print("\n【エラー】身長は100～230の範囲で入力してください\n")
+        
+        save_profile({"sex": sex, "age": age, "height": height})
 
     while True:
         weight = input_float("体重(kg)を入力してください : ")
@@ -256,7 +278,7 @@ def main():
         print("\n===== メニュー =====")
         print("1 : 基本結果を表示する")
         print("2 : 詳細結果を表示する")
-        print("3 : 終了")
+        print("0 : 終了")
 
         choice = input_int("メニュー番号を入力してください : ")
 
@@ -267,7 +289,7 @@ def main():
                         std_weight, min_weight, max_weight, diff_kg, 
                         loss_kg_month, months, days, daily_deficit,
                         diff)
-        elif choice == 3:
+        elif choice == 0:
             input("\nアプリを終了します。Enter を押してください")
             break
         else:
