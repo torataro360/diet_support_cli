@@ -89,6 +89,111 @@ def weight_control(diff_kg, weight):
     daily_deficit = total_kcal_lose /days
     return loss_kg_month, months, days, daily_deficit
 
+
+# プロフィール入力の共通関数
+def prompt_profile():
+    """
+    プロフィール（sex, age, height）をユーザー入力で作成して返す。
+    初回セットアップでも、プロフィール変更でも共通で使う。
+    """
+    # sex入力
+    while True:
+        print("性別を入力してください")
+        sex = unicodedata.normalize("NFKC", input("男性 = 『m』、女性 = 『f』 :")).strip().lower()
+        if sex in ("m", "f"):
+            break
+        print("\n【エラー】『m』または『f』で入力してください\n")
+
+    # age入力
+    while True:
+        age = input_int("年齢を入力してください : ")
+        if 10 <= age <= 120:
+            break
+        print("\n【エラー】年齢は10～120の範囲で入力してください\n")
+
+    # height入力
+    while True:
+        height = input_float("身長(cm)を入力してください")
+        if 100 <= height <= 230:
+            break
+        print("\n【エラー】身長は100~230の範囲で入力してください\n")
+
+    # profile.json に保存する形
+    return {"sex": sex, "age": age, "height": height}
+
+
+# プロフィール確認/変更
+def edit_profile(profile):
+    """
+    現在のプロフィールを表示し、希望があれば再入力して保存する。
+    保存後は、呼び出し元でも新しい profile を使えるように「返す」。
+    """
+    print("\n===== プロフィール確認 =====")
+    print(f"sex    : {profile.get('sex')}")
+    print(f"age    : {profile.get('age')}")
+    print(f"height : {profile.get('height')}cm")
+
+    ans = unicodedata.normalize("NFKC", input("\n変更しますか？ (y/n): ")).strip().lower()
+    if ans != "y":
+        print("変更しませんでした。")
+        return profile # 変更なし
+    
+    # 変更する場合は、共通関数で再入力
+    new_profile = prompt_profile()
+
+    # 保存（profile_amanager の関数を利用）
+    save_profile(new_profile)
+
+    print("プロフィールを保存しました。")
+    return new_profile
+
+
+# トップメニューの統合
+def results_menu(profile, results, diff):
+    """
+    計算結果の表示・プロフィール変更などの操作をまとめたトップメニュー。
+    results: 計算結果をまとめた辞書
+    diff   : calc_diff が返す辞書（初回は None）
+    """
+    while True:
+        print("\n===== メニュー =====")
+        print("1: 基本結果")
+        print("2: 詳細結果")
+        print("P: プロフィール確認/変更")
+        print("0: 終了")
+
+        choice =unicodedata.normalize("NFKC", input("選択")).strip().lower()
+
+        if choice == "1":
+            # 基本結果
+            show_basic(
+                results["bmr"], results["tdee"], results["bmi"],
+                results["fat"], results["std_weight"],
+                results["min_weight"], results["max_weight"]                                         
+            )
+
+        elif choice == 2:
+            # 詳細結果
+            show_detail(
+                results["bmr"], results["tdee"], results["bmi"], results["fat"],
+                results["std_weight"], results["min_weight"], results["max_weight"],
+                results["diff_kg"], results["loss_kf_month"], results["month"],
+                results["days"], results["daily_deficit"],
+                diff=diff
+            )
+            wait_enter("\nEnterを押すとメニューに戻ります")
+
+        elif choice == "P":
+            # プロフィール変更：保存しただけでなく「今の実行中」も新しい値に更新する。
+            profile =edit_profile(profile)
+
+        elif choice == "0":
+            # 呼び出し元に戻る
+            return profile
+        
+        else:
+            print("\n【エラー】1 / 2 / P / 0 で選択してください\n")
+
 # サブメニュー基本（BMR, TDEE, BMI, 肥満度, 適正体重）
 def show_basic(bmr, tdee, bmi, fat, std_weight, min_weight, max_weight):
     print(f"\n===== 基本結果 =====")
@@ -134,6 +239,7 @@ def show_detail(bmr, tdee, bmi, fat,
     print("\n【前回との差】")
     if not diff:
         print("初回のため差分はありません")
+        wait_enter(message="\nEnterを押すとメニューに戻ります")
     else:
         # 表示したい項目を固定
         labels = {
@@ -149,6 +255,7 @@ def show_detail(bmr, tdee, bmi, fat,
                 print(f"{label}: {value:+.1f}")
             else:
                 print(f"{label}: ---")
+        wait_enter(message="\nEnterを押すとメニューに戻ります")
 
 # 基礎代謝、総消費エネルギー、BMI計算アプリ
 def main():
@@ -176,27 +283,13 @@ def main():
 
     # profile が無いなら、従来通り入力して保存
     if profile is None:
-        while True:
-            print("性別を入力してください")
-            sex = unicodedata.normalize("NFKC", input("男性 = 『m』、女性 = 『f』 : ")).strip().lower()
-            if sex in ("m", "f"):
-                break
-            else:
-                print("\n【エラー】『m』 または 『f』 で入力してください\n")
+        profile = prompt_profile()
+        save_profile(profile)
 
-        while True:
-            age = input_int("年齢を入力してください : ")
-            if 10 <= age <= 120:
-                break
-            print("\n【エラー】年齢は10～120の範囲で入力してください\n")
-
-        while True:
-            height = input_float("身長(cm)を入力してください : ")
-            if 100 <= height <= 230:
-                break
-            print("\n【エラー】身長は100～230の範囲で入力してください\n")
-        
-        save_profile({"sex": sex, "age": age, "height": height})
+    # 以降は profile から取り出して使う
+    sex = profile["sex"]
+    age = profile["age"]
+    height = profile["height"]
 
     while True:
         weight = input_float("体重(kg)を入力してください : ")
@@ -278,22 +371,37 @@ def main():
         print("\n===== メニュー =====")
         print("1 : 基本結果を表示する")
         print("2 : 詳細結果を表示する")
+        print("P : プロフィール確認/変更")
         print("0 : 終了")
 
-        choice = input_int("メニュー番号を入力してください : ")
+        choice = unicodedata.normalize("NFKC", input("選択してください（1/2/P/0）: ")).strip().lower()
 
-        if choice == 1:
+        if choice == "1":
             show_basic(bmr, tdee, bmi, fat, std_weight, min_weight, max_weight)
-        elif choice == 2:
-            show_detail(bmr, tdee, bmi, fat, 
-                        std_weight, min_weight, max_weight, diff_kg, 
-                        loss_kg_month, months, days, daily_deficit,
-                        diff)
-        elif choice == 0:
+        
+        elif choice == "2":
+            show_detail(
+                bmr, tdee, bmi, fat, 
+                std_weight, min_weight, max_weight, diff_kg, 
+                loss_kg_month, months, days, daily_deficit,
+                diff
+            )
+
+        elif choice == "p":
+            # プロフィールを変更して保存し、メモリの上のprofileも更新する
+            profile = edit_profile(profile)
+            sex = profile["sex"]
+            age = profile["age"]
+            height = profile["height"]
+            print(f"\nプロフィール更新： sex={sex}, age={age}, height={height}")
+            # ここでは再計算しない（次の入力から繁栄でOK）。再計算したいなら次ステップで。
+
+        elif choice == "0":
             input("\nアプリを終了します。Enter を押してください")
             break
+
         else:
-            print("\n【エラー】1～3の数字を入力してください\n")
+            print("\n【エラー】1 / 2 / P/ 0 で選択してください\n")
 
 if __name__ == "__main__":
     main()
