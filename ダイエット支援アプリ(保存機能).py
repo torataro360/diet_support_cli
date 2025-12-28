@@ -3,6 +3,13 @@ import data_manager # records.jsonの読み書きを担当（保存・取得の�
 import calc_diff # 「今回」と「前回」の差分を計算する係（計算だけ）
 from datetime import datetime
 from profile_manager import load_profile, save_profile
+from calculations import (
+    calculate_bmr,
+    calculate_bmi,
+    fat_level,
+    standard_weight,
+    weight_control
+)
 
 # 整数を安全に入力させるための関数
 def input_int(prompt):
@@ -30,65 +37,6 @@ def input_float(prompt):
 def wait_enter(message="\n"):
     input(message)
 
-# 基礎代謝（BMR）をもとめる計算式（ミフリン・セントジョー式）
-def calculate_bmr(sex, weight, height, age):
-    if sex == "m":
-        return 10 * weight + 6.25 * height - 5 * age + 5
-    else:
-        return 10 * weight + 6.25 * height - 5 * age - 161
-
-# BMIをもとめる計算式
-def calculate_bmi(weight, height):
-    height_m = height /100
-    return weight / (height_m ** 2)
-
-# BMIによる肥満度判定をする
-def fat_level(bmi):
-    if bmi < 18.5:
-        return "低体重"
-    elif bmi < 25:
-        return "適正体重"
-    elif bmi < 30:
-        return "1度肥満"
-    elif bmi < 35:
-        return "2度肥満"
-    elif bmi < 40:
-        return "3度肥満"
-    else:
-        return "4度肥満"
-    
-# 標準体重（BMI18.5~24.9）および適正体重範囲を返す
-def standard_weight(height):
-    height_m = height / 100
-    std_weight = height_m ** 2 * 22
-    min_weight = height_m ** 2 * 18.5
-    max_weight = height_m ** 2 * 24.9
-    return std_weight, min_weight, max_weight
-        
-# 標準体重までの減量プランを計算する関数
-def weight_control(diff_kg, weight):
-    """
-    戻り値:
-     - loss_kg_month: 1か月の安全減量上限（kg）
-     - months: 目安の期間（月）
-     - days: 目安の期間（日）
-     - daily_deficit: 1日あたりのカロリー赤字（kcal）
-    """
-    if diff_kg <= 0:
-        return None, None, None, 0
-    
-    # 1か月の最大減量kg(3％)
-    loss_kg_month = weight * 0.03
-    # 標準体重まで何か月かかるか
-    months = diff_kg / loss_kg_month
-    # 標準体重まで何日かかるか
-    days = months * 30 
-    # 標準体重までに減らすべきカロリー量の目安 
-    total_kcal_lose = diff_kg * 7200
-    # 1日あたり減らすべきカロリー量の目安
-    daily_deficit = total_kcal_lose /days
-    return loss_kg_month, months, days, daily_deficit
-
 
 # プロフィール入力の共通関数
 def prompt_profile():
@@ -99,7 +47,7 @@ def prompt_profile():
     # sex入力
     while True:
         print("性別を入力してください")
-        sex = unicodedata.normalize("NFKC", input("男性 = 『m』、女性 = 『f』 :")).strip().lower()
+        sex = unicodedata.normalize("NFKC", input("男性 = 『m』、女性 = 『f』 : ")).strip().lower()
         if sex in ("m", "f"):
             break
         print("\n【エラー】『m』または『f』で入力してください\n")
@@ -113,7 +61,7 @@ def prompt_profile():
 
     # height入力
     while True:
-        height = input_float("身長(cm)を入力してください")
+        height = input_float("身長(cm)を入力してください : ")
         if 100 <= height <= 230:
             break
         print("\n【エラー】身長は100~230の範囲で入力してください\n")
@@ -147,52 +95,6 @@ def edit_profile(profile):
     print("プロフィールを保存しました。")
     return new_profile
 
-
-# トップメニューの統合
-def results_menu(profile, results, diff):
-    """
-    計算結果の表示・プロフィール変更などの操作をまとめたトップメニュー。
-    results: 計算結果をまとめた辞書
-    diff   : calc_diff が返す辞書（初回は None）
-    """
-    while True:
-        print("\n===== メニュー =====")
-        print("1: 基本結果")
-        print("2: 詳細結果")
-        print("P: プロフィール確認/変更")
-        print("0: 終了")
-
-        choice =unicodedata.normalize("NFKC", input("選択")).strip().lower()
-
-        if choice == "1":
-            # 基本結果
-            show_basic(
-                results["bmr"], results["tdee"], results["bmi"],
-                results["fat"], results["std_weight"],
-                results["min_weight"], results["max_weight"]                                         
-            )
-
-        elif choice == 2:
-            # 詳細結果
-            show_detail(
-                results["bmr"], results["tdee"], results["bmi"], results["fat"],
-                results["std_weight"], results["min_weight"], results["max_weight"],
-                results["diff_kg"], results["loss_kf_month"], results["month"],
-                results["days"], results["daily_deficit"],
-                diff=diff
-            )
-            wait_enter("\nEnterを押すとメニューに戻ります")
-
-        elif choice == "P":
-            # プロフィール変更：保存しただけでなく「今の実行中」も新しい値に更新する。
-            profile =edit_profile(profile)
-
-        elif choice == "0":
-            # 呼び出し元に戻る
-            return profile
-        
-        else:
-            print("\n【エラー】1 / 2 / P / 0 で選択してください\n")
 
 # サブメニュー基本（BMR, TDEE, BMI, 肥満度, 適正体重）
 def show_basic(bmr, tdee, bmi, fat, std_weight, min_weight, max_weight):
@@ -256,6 +158,7 @@ def show_detail(bmr, tdee, bmi, fat,
             else:
                 print(f"{label}: ---")
         wait_enter(message="\nEnterを押すとメニューに戻ります")
+
 
 # 基礎代謝、総消費エネルギー、BMI計算アプリ
 def main():
