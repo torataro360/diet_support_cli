@@ -3,6 +3,7 @@ import data_manager # records.jsonの読み書きを担当（保存・取得の�
 import calc_diff # 「今回」と「前回」の差分を計算する係（計算だけ）
 from datetime import datetime
 from profile_manager import load_profile, save_profile
+from profile_ui import prompt_profile, edit_profile
 from calculations import (
     calculate_bmr,
     calculate_bmi,
@@ -22,6 +23,7 @@ def input_int(prompt):
             print("\n【エラー】整数を入力してください\n")
             continue
 
+
 # 小数値を安全に入力させるための関数
 def input_float(prompt):
     while True:
@@ -33,67 +35,10 @@ def input_float(prompt):
             print("\n【エラー】数値を入力してください\n")
             continue
 
+
 # wait関数（enterキーを押すまで待機する）
 def wait_enter(message="\n"):
     input(message)
-
-
-# プロフィール入力の共通関数
-def prompt_profile():
-    """
-    プロフィール（sex, age, height）をユーザー入力で作成して返す。
-    初回セットアップでも、プロフィール変更でも共通で使う。
-    """
-    # sex入力
-    while True:
-        print("性別を入力してください")
-        sex = unicodedata.normalize("NFKC", input("男性 = 『m』、女性 = 『f』 : ")).strip().lower()
-        if sex in ("m", "f"):
-            break
-        print("\n【エラー】『m』または『f』で入力してください\n")
-
-    # age入力
-    while True:
-        age = input_int("年齢を入力してください : ")
-        if 10 <= age <= 120:
-            break
-        print("\n【エラー】年齢は10～120の範囲で入力してください\n")
-
-    # height入力
-    while True:
-        height = input_float("身長(cm)を入力してください : ")
-        if 100 <= height <= 230:
-            break
-        print("\n【エラー】身長は100~230の範囲で入力してください\n")
-
-    # profile.json に保存する形
-    return {"sex": sex, "age": age, "height": height}
-
-
-# プロフィール確認/変更
-def edit_profile(profile):
-    """
-    現在のプロフィールを表示し、希望があれば再入力して保存する。
-    保存後は、呼び出し元でも新しい profile を使えるように「返す」。
-    """
-    print("\n===== プロフィール確認 =====")
-    print(f"sex    : {profile.get('sex')}")
-    print(f"age    : {profile.get('age')}")
-    print(f"height : {profile.get('height')}cm")
-
-    ans = unicodedata.normalize("NFKC", input("\n変更しますか？ (y/n): ")).strip().lower()
-    if ans != "y":
-        print("変更しませんでした。")
-        return profile # 変更なし
-    
-    # 変更する場合は、共通関数で再入力
-    new_profile = prompt_profile()
-
-    # 保存（profile_amanager の関数を利用）
-    save_profile(new_profile)
-
-    print("プロフィールを保存しました。")
-    return new_profile
 
 
 # サブメニュー基本（BMR, TDEE, BMI, 肥満度, 適正体重）
@@ -106,6 +51,7 @@ def show_basic(bmr, tdee, bmi, fat, std_weight, min_weight, max_weight):
     print(f"標準体重: {std_weight:.1f} kg")
     print(f"適正体重範囲: {min_weight:.1f} kg ~ {max_weight:.1f} kg")
     wait_enter("\nEnterを押すとメニューに戻ります")
+
 
 # サブメニュー詳細（推奨摂取カロリー、具体例）
 def show_detail(bmr, tdee, bmi, fat,
@@ -186,7 +132,7 @@ def main():
 
     # profile が無いなら、従来通り入力して保存
     if profile is None:
-        profile = prompt_profile()
+        profile = prompt_profile(input_int, input_float)
         save_profile(profile)
 
     # 以降は profile から取り出して使う
@@ -292,7 +238,7 @@ def main():
 
         elif choice == "p":
             # プロフィールを変更して保存し、メモリの上のprofileも更新する
-            profile = edit_profile(profile)
+            profile = edit_profile(profile, input_int, input_float)
             sex = profile["sex"]
             age = profile["age"]
             height = profile["height"]
