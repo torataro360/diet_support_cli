@@ -1,6 +1,7 @@
 # do not version user records
 records.json
 profile.json
+users.json
 
 # python cache
 __pycache__/
