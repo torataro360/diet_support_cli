@@ -2,14 +2,19 @@ import unicodedata
 import data_manager # records.jsonの読み書きを担当（保存・取得の係）
 import calc_diff # 「今回」と「前回」の差分を計算する係（計算だけ）
 from datetime import datetime
-from profile_manager import load_profile, save_profile
-from profile_ui import prompt_profile, edit_profile
+from profile_ui import prompt_profile
 from calculations import (
     calculate_bmr,
     calculate_bmi,
     fat_level,
     standard_weight,
     weight_control
+)
+from user_manager import (
+    get_active_user,
+    add_user,
+    list_users,
+    set_active_user,
 )
 
 # 整数を安全に入力させるための関数
@@ -106,6 +111,43 @@ def show_detail(bmr, tdee, bmi, fat,
         wait_enter(message="\nEnterを押すとメニューに戻ります")
 
 
+def choose_or_create_user(input_int_func, input_float_func):
+    """
+    起動時に「今回のアクティブユーザー」を確定して返す。
+    
+    戻り値:
+      active_user: Dict[str, Any] 形式のユーザー辞書
+      例: {"user_id":"u001","name":"Alice","sex":"f","age":30,"height":160}
+    """
+    # 1) active_user が存在するか確認する
+    active_user = get_active_user()
+    if active_user is not None:
+        print(f"\nアクティブユーザー: {active_user['user_id']}({active_user.get('name')})")
+        return active_user
+    
+    # 2) いなければ「初回」なので新規ユーザー登録に進む
+    print("\nユーザーがまだ登録されていません。新規ユーザーを作成します。")
+
+    # profile_ui の入力関数を利用して「sex/age/height」を作る
+    profile = prompt_profile(input_int_func, input_float_func)
+
+    # name は今は任意（空でもOK）にする。
+    name = unicodedata.normalize("NFKC", input("名前（任意。空でもOK）: ")).strip()
+    if name == "":
+        name = None
+
+    # user_manager に渡す形にまとめる
+    profile_for_user = {
+        "name": name,
+        "sex": profile["sex"],
+        "age": profile["age"],
+        "height": profile["height"],
+    }
+
+    new_user = add_user(profile_for_user)
+    print(f"\n新規ユーザーを佐生精しました: {new_user['user_id']}({new_user.get('name')})")
+    return new_user
+
 # 基礎代謝、総消費エネルギー、BMI計算アプリ
 def main():
     print("\n===== 健康管理ダイエット支援アプリ =====")
@@ -114,31 +156,18 @@ def main():
 基礎代謝量(BMR)、総消費エネルギー量(TDEE)、BMIなどを計算します
           """)
     
-    # profile を読み込む（無ければ None）
-    profile = load_profile()
+    # -------------------------
+    # 起動時: ユーザー設定
+    # -------------------------
+    active_user = choose_or_create_user(input_int, input_float)
 
-    # profile があれば sex/age/height を入力スキップ
-    if profile is not None:
-        sex = profile.get("sex")
-        age = profile.get("age")
-        height = profile.get("height")
-    
-        # 最低限の妥当性チェック
-        if sex in ("m", "f") and isinstance(age, int) and isinstance(height, (int, float)):
-            print(f"プロフィール読込： sex={sex}, age={age}, height={height}")
-        else:
-            print("【警告】profile.json の中身が不正なので、再入力します。")
-            profile = None
+    # 以降の計算に使うプロフィール情報を取り出す
+    sex = active_user["sex"]
+    age = active_user["age"]
+    height = active_user["height"]
 
-    # profile が無いなら、従来通り入力して保存
-    if profile is None:
-        profile = prompt_profile(input_int, input_float)
-        save_profile(profile)
+    print(f"\nプロフィール: sex={sex},age={age}, height={height}")
 
-    # 以降は profile から取り出して使う
-    sex = profile["sex"]
-    age = profile["age"]
-    height = profile["height"]
 
     while True:
         weight = input_float("体重(kg)を入力してください : ")
@@ -220,7 +249,7 @@ def main():
         print("\n===== メニュー =====")
         print("1 : 基本結果を表示する")
         print("2 : 詳細結果を表示する")
-        print("P : プロフィール確認/変更")
+        print("u : ユーザー切替")
         print("0 : 終了")
 
         choice = unicodedata.normalize("NFKC", input("選択してください（1/2/P/0）: ")).strip().lower()
@@ -236,14 +265,28 @@ def main():
                 diff
             )
 
-        elif choice == "p":
-            # プロフィールを変更して保存し、メモリの上のprofileも更新する
-            profile = edit_profile(profile, input_int, input_float)
-            sex = profile["sex"]
-            age = profile["age"]
-            height = profile["height"]
-            print(f"\nプロフィール更新： sex={sex}, age={age}, height={height}")
-            # ここでは再計算しない（次の入力から繁栄でOK）。再計算したいなら次ステップで。
+        elif choice == "u":
+            # ユーザー一覧を表示（最小）
+            users = list_users()
+            for u in users:
+                print(f"{u.get('user_id')} : {u.get("name")}")
+            
+            # まずは user_id を直打ちでOK（UI改善は後）
+            new_id = unicodedata.normalize("NFKC", input("切り替え先 user_id(例: u002) :")).strip()
+            ok = set_active_user(new_id)
+            if not ok:
+                print("\n【エラー】その user_id は存在しません")
+                continue
+
+            # メモリ上の　active_user も更新する（重要）
+            active_user = get_active_user()
+            sex = active_user["sex"]
+            age = active_user["age"]
+            height = active_user["height"]
+            print(f"\nユーザー切替完了: {active_user['user_id']} ({active_user.get('name')})")
+            print(f"プロフィール: sex={sex}, age={age}, height={height}")
+
+
 
         elif choice == "0":
             input("\nアプリを終了します。Enter を押してください")
