@@ -163,3 +163,49 @@ def get_active_user() -> Optional[Dict[str, Any]]:
     if not isinstance(uid, str):
         return None
     return find_user(data["users"], uid)
+
+
+def update_user_profile(user_id: str, changes: dict) -> dict | None:
+    """
+    指定した user_id のユーザーについて、
+    sex / age / height を部分更新して保存する
+    
+    成功: 更新後の user dict
+    失敗: None (user_idが存在しない)
+    """
+    data = load_users_data()
+    users = data.get("users",[])
+
+    target_user = find_user(users, user_id)
+    if target_user is None:
+        return None
+    
+    # 許可するキーを限定
+    allowed_keys = {"sex", "age", "height"}
+
+    for key, value in changes.items():
+        if key not in allowed_keys:
+            continue
+
+        if key == "sex":
+            if value in ("m", "f"):
+                target_user["sex"] = value
+
+        elif key == "age":
+            try:
+                age = int(value)
+                if age >= 0:
+                    target_user["age"] = age
+            except (TypeError, ValueError):
+                pass # 無効値は無視
+
+        elif key == "height":
+            try:
+                height = int(value)
+                if height >= 0:
+                    target_user["height"] = height
+            except (TypeError, ValueError):
+                pass
+    
+    save_users_data(data)
+    return target_user
