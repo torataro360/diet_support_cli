@@ -4,7 +4,6 @@ CLIでのプロフィール入力・変更（UI層）
 JSON読み書きはprofile_managerに移譲する
 """
 import unicodedata
-from profile_manager import save_profile
 
 
 def prompt_profile(input_int, input_float):
@@ -58,7 +57,83 @@ def edit_profile(profile, input_int, input_float):
     # 変更する場合は、共通関数で再入力
     new_profile = prompt_profile(input_int, input_float)
     # 保存（profile_amanager の関数を利用）
-    save_profile(new_profile)
+    
 
     print("プロフィールを保存しました。")
     return new_profile
+
+
+def prompt_profile_updates(current_user) -> dict:
+    print("\n==== プロフィール確認 ====")
+    print(f"sex    : {current_user.get('sex')}")
+    print(f"age    : {current_user.get('age')}")
+    print(f"height : {current_user.get('height')}")
+    while True:
+        answer = unicodedata.normalize("NFKC", input("\n変更しますか？（y/n）:")).strip().lower()
+        if answer  not in ("y","n"):
+            print("【エラー】『y』または『n』で入力してください。")
+
+        elif answer == "n":
+            print("変更しませんでした。")
+            return {}
+
+        else:
+            changes = {}
+            while True:
+                print("性別を入力してください。")
+                print("性別を変更しない場合はenterキーを押してください。")
+                sex = unicodedata.normalize("NFKC", input("男性 = 『m』, 女性 = 『f』: ")).strip().lower()
+                
+                if sex == "":
+                    break
+
+                elif sex in ("m", "f"):
+                    changes["sex"] = sex
+                    break
+                
+                else:
+                    print("入力が正しくありません。")
+            
+            while True:
+                print("年齢を入力してください。")
+                print("変更しない場合はenterキーを押してください。")
+                raw = unicodedata.normalize("NFKC", input("年齢 : ")).strip()
+                
+                if raw == "":
+                    break
+                
+                try:
+                    age = int(raw)
+                except ValueError:
+                    print("【エラー】整数を入力してください")
+                    continue
+                    
+                if 10 <= age <= 120:
+                    changes["age"] = age
+                    break
+
+                else:
+                    print("【エラー】年齢は10~120の範囲で入力してください。")
+
+            while True:
+                print("身長を入力してください。")
+                print("変更しない場合はenterキーを押してください。")
+                raw = unicodedata.normalize("NFKC", input("身長 : ")).strip()
+
+                if raw == "":
+                    break
+
+                try:
+                    height = float(raw)
+                except ValueError:
+                    print("【エラー】数字を入力してください。")
+                    continue
+
+                if 100 <= height <= 230:
+                    changes["height"] = height
+                    break
+
+                else:
+                    print("【エラー】身長は100~230の範囲で入力してください。")
+            
+            return changes
