@@ -128,8 +128,15 @@ def choose_or_create_user(input_int_func, input_float_func):
     
     # 2) いなければ「初回」なので新規ユーザー登録に進む
     print("ユーザーがまだ登録されていません。新規ユーザーを作成します。")
+    return create_user(input_int_func, input_float_func)
 
-    # profile_ui の入力関数を利用して「sex/age/height」を作る
+
+def create_user(input_int_func, input_float_func) -> dict:
+    """
+    新たにユーザー登録を行うための関数
+    """
+    print("新たにユーザー登録を行います。")
+     # profile_ui の入力関数を利用して「sex/age/height」を作る
     profile = prompt_profile(input_int_func, input_float_func)
 
     # name は今は任意（空でもOK）にする。
@@ -148,6 +155,7 @@ def choose_or_create_user(input_int_func, input_float_func):
     new_user = add_user(profile_for_user)
     print(f"\n新規ユーザーを生成しました: {new_user['user_id']}({new_user.get('name')})")
     return new_user
+
 
 # 基礎代謝、総消費エネルギー、BMI計算アプリ
 def main():
@@ -173,11 +181,12 @@ def main():
         print("i : 体重・活動量を入力")
         print("p : プロフィール（性別・年齢・身長）編集")
         print("u : ユーザー切替")
+        print("a : 新規ユーザー登録")
         print("0 : 終了する")
 
-        choice = unicodedata.normalize("NFKC", input("\n選択してください（i/p/u/0）:")).strip().lower()
-        if choice not in ("i", "p", "u", "0"):
-            print("【エラー】i / p / u / 0 で入力してください。")
+        choice = unicodedata.normalize("NFKC", input("\n選択してください（i/p/u/a/0）:")).strip().lower()
+        if choice not in ("i", "p", "u", "a", "0"):
+            print("【エラー】i / p / u / a / 0 で入力してください。")
             continue
 
         if choice == "p":
@@ -222,6 +231,19 @@ def main():
             height = active_user["height"]
             print(f"\nユーザー切替完了: {active_user['user_id']} ({active_user.get('name')})")
             print(f"プロフィール: sex={sex}, age={age}, height={height}")
+
+        elif choice == "a":
+            new_user = create_user(input_int, input_float)
+            set_active_user(new_user["user_id"])  # actibe_user_id を更新
+
+            active_user = new_user
+            sex = active_user["sex"]
+            age = active_user["age"]
+            height = active_user["height"]
+
+            print(f"\nアクティブユーザー: {active_user['user_id']}({active_user.get('name')})")
+            print(f"プロフィール: sex={sex}, age={age}, height={height}")
+            continue
 
         elif choice == "0":
             print("\nアプリを終了します。enterを押してください。")
