@@ -274,9 +274,12 @@ def main():
     # 記録の保存と差分計算
     # --------------------
 
-    # 「前回の記録」を取得しておく
+
+    # アクティブユーザーのユーザーIDを取得し「前回の記録」を取得しておく
     # ※先に保存してしまうと「前回」がずれる可能性があるため、保存前に取る
-    previous_record = data_manager.get_last_record()
+    uid = active_user["user_id"]
+
+    previous_record = data_manager.get_last_record(uid)
 
     # 今回の入力・計算結果を「１件の記録(dict)」にまとめる
     # ※保存形式（キー名）は、 records.jsonの１件分の構造に合わせる
@@ -298,7 +301,7 @@ def main():
     }
 
     # 今回の記録をrecords>jsonに保存する
-    data_manager.add_record(current_record)
+    data_manager.add_record(uid, current_record)
 
     # 「前回がある場合だけ」差分を計算する
     # 初回（記録が１件以下）では  pevious_record が　None なので差分計算しない
