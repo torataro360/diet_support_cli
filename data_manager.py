@@ -14,9 +14,25 @@ def load_records():
     if not FILE_PATH.exists():
         return {"records_by_user": {}}
 
-    # ファイルが存在するとき → JSON を読み込んで Python のデータとして返す
-    with FILE_PATH.open("r", encoding="utf-8") as f:
-        return json.load(f)
+    try:
+        # ファイルが存在するとき → JSON を読み込んで Python のデータとして返す
+        with FILE_PATH.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+        
+        # 最低限の形チェック
+        if not isinstance(data, dict):
+            raise ValueError("root is not dict")
+        
+        records_by_user = data.get("records_by_user")
+        if not isinstance(records_by_user, dict):
+            raise ValueError("records_by_user missing or not dict")
+        
+        return data
+
+    except (json.JSONDecodeError, OSError, ValueError):
+        # 壊れていたら初期化
+        print("records.json が無い/壊れているため初期化しました")
+        return {"records_by_user": {}}
 
 
 def save_records(records):

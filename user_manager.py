@@ -37,6 +37,12 @@ def load_users_data() -> Dict[str, Any]:
                 raise ValueError("users missing or not list")
             if "active_user_id" not in data:
                 data["active_user_id"] = None
+
+            active_id = data.get("active_user_id")
+            if isinstance(active_id, str):
+                if find_user(data["users"], active_id) is None:
+                    data["active_user_id"] = None
+
             return data
     except (json.JSONDecodeError, OSError, ValueError):
         # 壊れていたら初期化（現段階では「壊れたら作り直す」でOK）
@@ -182,6 +188,7 @@ def update_user_profile(user_id: str, changes: dict) -> dict | None:
     
     # 許可するキーを限定
     allowed_keys = {"sex", "age", "height"}
+    updated = False
 
     for key, value in changes.items():
         if key not in allowed_keys:
@@ -189,23 +196,39 @@ def update_user_profile(user_id: str, changes: dict) -> dict | None:
 
         if key == "sex":
             if value in ("m", "f"):
-                target_user["sex"] = value
+                if target_user.get("sex") != value:
+                    target_user["sex"] = value
+                    updated = True
+            else:
+                print("【エラー】性別は 'm' または 'f' で入力してください。")
 
         elif key == "age":
             try:
                 age = int(value)
-                if age >= 0:
-                    target_user["age"] = age
             except (TypeError, ValueError):
-                pass # 無効値は無視
+                print("【エラー】年齢は整数で入力してください。")
+            else:
+                if 10 <= age <= 120:
+                    if target_user.get("age") != age:
+                        target_user["age"] = age
+                        updated = True
+                else:
+                    print("【エラー】年齢は10~120の範囲で入力してください。")
 
         elif key == "height":
             try:
-                height = int(value)
-                if height >= 0:
-                    target_user["height"] = height
+                height = float(value)
             except (TypeError, ValueError):
-                pass
-    
-    save_users_data(data)
+                print("【エラー】身長は数値で入力してください。")
+            else:
+                height = round(height, 1)
+                if 100 <= height <= 230:
+                    if target_user.get("height") != height:
+                        target_user["height"] = height
+                        updated = True
+                else:
+                    print("【エラー】身長は100~230(cm)の範囲で入力してください。")
+    if updated:
+        save_users_data(data)
+        
     return target_user

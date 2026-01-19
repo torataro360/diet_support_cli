@@ -18,28 +18,33 @@ from user_manager import (
     update_user_profile
 )
 
+def normalize_text(s: str) -> str:
+    return unicodedata.normalize("NFKC", s).strip()
+
 # 整数を安全に入力させるための関数
-def input_int(prompt):
+def input_int(prompt: str) -> int:
     while True:
-        s = input(prompt).strip()
+        s = normalize_text(input(prompt))
+        if s == "":
+            print("\n【エラー】空です。整数を入力してください。\n")
+            continue
         try:
-            value = int(s)
-            return value
+            return int(s)
         except ValueError:
             print("\n【エラー】整数を入力してください\n")
-            continue
 
 
 # 小数値を安全に入力させるための関数
-def input_float(prompt):
+def input_float(prompt: str) -> float:
     while True:
-        s = input(prompt).strip()
+        s = normalize_text(input(prompt))
+        if s == "":
+            print("\n【エラー】空です。数値を入力してください。\n")
+            continue
         try:
-            value = float(s)
-            return value
+            return float(s)
         except ValueError:
             print("\n【エラー】数値を入力してください\n")
-            continue
 
 
 # wait関数（enterキーを押すまで待機する）

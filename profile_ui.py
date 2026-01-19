@@ -31,6 +31,7 @@ def prompt_profile(input_int, input_float):
     while True:
         height = input_float("身長(cm)を入力してください : ")
         if 100 <= height <= 230:
+            height = round(height, 1)
             break
         print("\n【エラー】身長は100~230の範囲で入力してください\n")
 
@@ -130,7 +131,7 @@ def prompt_profile_updates(current_user) -> dict:
                     continue
 
                 if 100 <= height <= 230:
-                    changes["height"] = height
+                    changes["height"] = round(height, 1)
                     break
 
                 else:
