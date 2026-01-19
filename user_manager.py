@@ -230,5 +230,5 @@ def update_user_profile(user_id: str, changes: dict) -> dict | None:
                     print("【エラー】身長は100~230(cm)の範囲で入力してください。")
     if updated:
         save_users_data(data)
-        
+
     return target_user
