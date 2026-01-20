@@ -13,3 +13,7 @@ venv/
 
 # editor
 .vscode/
+
+# os
+.DS_Store
+Thumds.db
